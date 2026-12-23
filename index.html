@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Celengan Berdua</title>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;700&family=Nunito:wght@500;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#ffdbe6;--kartu:#fff;--tinta:#4a2545;--pink:#ff6b9a;--mint:#bdefd9;--kuning:#ffd966}
+*{box-sizing:border-box}
+body{margin:0;padding:20px;background:var(--bg) radial-gradient(#fff 3px,transparent 4px) 0 0/34px 34px;color:var(--tinta);font:500 16px Nunito,sans-serif}
+main{max-width:430px;margin:auto}
+h1,h2,.besar{font-family:Fredoka,sans-serif;text-align:center;margin:6px 0}
+section,form{background:var(--kartu);border:3px solid var(--tinta);border-radius:26px;padding:18px;margin:16px 0;box-shadow:0 6px 0 var(--tinta)}
+input,select,button{width:100%;font:800 16px Nunito,sans-serif;color:var(--tinta);border:2px solid var(--tinta);border-radius:14px;padding:12px;margin-top:9px;background:#fff}
+button{background:var(--kuning);cursor:pointer;box-shadow:0 4px 0 var(--tinta)}
+button:active{transform:translateY(3px);box-shadow:none}
+:focus-visible{outline:3px solid var(--pink);outline-offset:2px}
+.tutup{width:110px;height:24px;background:var(--kuning);border:3px solid var(--tinta);border-radius:10px;margin:auto}
+.toples{position:relative;width:210px;height:230px;margin:0 auto 12px;border:4px solid var(--tinta);border-radius:40px 40px 60px 60px;overflow:hidden;background:#fff}
+#isi{position:absolute;bottom:0;width:100%;height:0;background:var(--pink);transition:height 1s}
+.muka{position:absolute;inset:0;display:grid;place-content:center;text-align:center;font:700 38px Fredoka;text-shadow:0 0 6px #fff,0 0 6px #fff}
+.duo{display:flex;gap:10px;flex-wrap:wrap}.duo div{flex:1;background:var(--mint);border-radius:16px;padding:10px;text-align:center;font-weight:800;overflow-wrap:anywhere}
+li{display:flex;gap:10px;align-items:center;border-bottom:2px dashed var(--bg);padding:9px 0}
+li span{flex:1;overflow-wrap:anywhere}ul{list-style:none;padding:0}li button{width:auto;margin:0;padding:4px 10px;background:#fff}
+[hidden]{display:none}#pesan{text-align:center;font-weight:800}
+</style>
+</head>
+<body>
+<main>
+<h1>Celengan Berdua 🐻💕🐰</h1>
+<p id="pesan" role="status"></p>
+<form id="masuk">
+  <input id="nama" placeholder="Nama panggilanmu" maxlength="30" required>
+  <input id="kode" type="password" placeholder="Kode rahasia berdua (min. 8 huruf)" minlength="8" required>
+  <button>Buka celengan</button>
+</form>
+<div id="app" hidden>
+  <section>
+    <h2 id="tnama"></h2>
+    <div class="tutup"></div>
+    <div class="toples"><div id="isi"></div><div class="muka"><span id="wajah"></span><span id="persen"></span></div></div>
+    <div class="besar" id="total" style="font-size:30px"></div>
+    <p id="sisa" style="text-align:center"></p>
+    <div class="duo" id="duo"></div>
+  </section>
+  <form id="nabung">
+    <select id="jenis" aria-label="Jenis"><option value="1">Nabung 🐷</option><option value="-1">Ambil uang 💸</option></select>
+    <input id="jumlah" type="number" min="1" step="1" placeholder="Jumlah (Rp)" required>
+    <input id="catatan" placeholder="Catatan, misal: sisa jajan" maxlength="100">
+    <button>Simpan</button>
+  </form>
+  <section><h2>Riwayat kita</h2><ul id="riwayat"></ul></section>
+  <button id="target">Ubah target</button>
+  <button id="keluar">Keluar</button>
+</div>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="env.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const rp = n => 'Rp' + n.toLocaleString('id-ID');
+const info = t => $('pesan').textContent = t;
+let db, data, saya = localStorage.getItem('nama'), kode = localStorage.getItem('kode');
+
+async function ambilEnv() {
+  let env = { ...window.ENV };
+  try {
+    const r = await fetch('.env', { cache: 'no-store' });
+    if (r.ok) for (const baris of (await r.text()).split('\n')) {
+      const m = baris.match(/^\s*(SUPABASE_\w+)\s*=\s*(.*?)\s*$/);
+      if (m && !/xxxxx|isi_/.test(m[2]) && !env[m[1]]) env[m[1]] = m[2];
+    }
+  } catch {}
+  return env;
+}
+async function rpc(fn, args) {
+  const { data, error } = await db.rpc(fn, { p_kode: kode, ...args });
+  if (error) { info('Gagal: ' + error.message); throw error; }
+  return data;
+}
+async function muat() {
+  data = await rpc('buka_celengan');
+  $('masuk').hidden = true; $('app').hidden = false;
+  const list = data.transaksi, total = list.reduce((a, t) => a + t.jumlah, 0);
+  const p = Math.max(0, Math.floor(total / data.target * 100));
+  $('tnama').textContent = 'Target: ' + data.target_nama;
+  $('isi').style.height = Math.min(p, 100) + '%';
+  $('persen').textContent = p + '%';
+  $('wajah').textContent = p >= 100 ? '🥳' : p >= 50 ? '🥰' : '🥺';
+  $('total').textContent = rp(total);
+  $('sisa').textContent = total >= data.target ? 'Yeay, target tercapai! 🎉' : `Kurang ${rp(data.target - total)} lagi dari ${rp(data.target)}`;
+  const orang = {};
+  list.forEach(t => orang[t.nama] = (orang[t.nama] || 0) + t.jumlah);
+  $('duo').replaceChildren(...Object.entries(orang).map(([n, j]) => {
+    const d = document.createElement('div'); d.textContent = `${n}: ${rp(j)}`; return d;
+  }));
+  $('riwayat').replaceChildren(...list.map(t => {
+    const li = document.createElement('li'), s = document.createElement('span'), b = document.createElement('button');
+    s.textContent = `${t.jumlah > 0 ? '💗' : '💸'} ${t.nama} ${rp(t.jumlah)} ${t.catatan || ''} (${new Date(t.dibuat).toLocaleDateString('id-ID')})`;
+    b.textContent = '✕'; b.setAttribute('aria-label', 'Hapus');
+    let yakin = false;
+    b.onclick = async () => {
+      if (!yakin) { yakin = true; b.textContent = 'Hapus?'; return; }
+      await rpc('hapus_transaksi', { p_id: t.id }); muat();
+    };
+    li.append(s, b); return li;
+  }));
+  if (!list.length) $('riwayat').textContent = 'Belum ada tabungan. Yuk isi yang pertama!';
+}
+$('masuk').onsubmit = async e => {
+  e.preventDefault();
+  if (!db) return;
+  saya = $('nama').value.trim(); kode = $('kode').value;
+  info(''); await muat();
+  localStorage.setItem('nama', saya); localStorage.setItem('kode', kode);
+};
+$('nabung').onsubmit = async e => {
+  e.preventDefault();
+  const tombol = e.submitter; tombol.disabled = true;
+  try {
+    await rpc('tambah_transaksi', { p_nama: saya, p_jumlah: $('jenis').value * $('jumlah').value, p_catatan: $('catatan').value });
+    e.target.reset(); info('Tersimpan 💖'); await muat();
+  } finally { tombol.disabled = false; }
+};
+$('target').onclick = () => {
+  if ($('ftarget')) return $('ftarget').remove();
+  const f = document.createElement('form'); f.id = 'ftarget';
+  f.innerHTML = '<input placeholder="Nama target" required maxlength="50"><input type="number" min="1" placeholder="Target (Rp)" required><button>Simpan target</button>';
+  f[0].value = data.target_nama; f[1].value = data.target;
+  f.onsubmit = async e => { e.preventDefault(); await rpc('ubah_target', { p_nama: f[0].value, p_target: +f[1].value }); f.remove(); muat(); };
+  $('target').after(f);
+};
+$('keluar').onclick = () => { localStorage.clear(); location.reload(); };
+(async () => {
+  const env = await ambilEnv();
+  if (!env.SUPABASE_URL || !env.SUPABASE_ANON_KEY) return info('Isi dulu env.js dengan URL dan key Supabase ya.');
+  db = supabase.createClient(env.SUPABASE_URL, env.SUPABASE_ANON_KEY);
+  if (saya && kode) await muat();
+  setInterval(() => !$('app').hidden && !document.hidden && muat(), 10000);
+})();
+</script>
+</body>
+</html>
